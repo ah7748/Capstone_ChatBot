@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import Page, platform_admin, validate_period
 from app.core.errors import conflict, err, not_found, unprocessable
 from app.core.config import chat_url, settings
+from app.services.outcomes import outcome_counts
 from app.services.deepseek import key_has_valid_format
 
 from app.services.notifications import deliver_invitation
@@ -44,26 +45,24 @@ async def dashboard(period: str = Query("7d"), db: AsyncSession = Depends(get_db
     start, end = period_range(period)
     tenants = (await db.execute(select(Tenant).where(Tenant.status != "disabled"))).scalars().all()
     rows, tot_conv, tot_res, tot_esc, tot_tok = [], 0, 0, 0, 0
+    totals = {"resolved": 0, "abandoned": 0, "in_progress": 0, "escalated": 0}
     for t in tenants:
-        conv = (await db.execute(select(func.count()).select_from(Conversation).where(
-            Conversation.tenant_id == t.id, Conversation.created_at >= start))).scalar() or 0
-        esc = (await db.execute(select(func.count()).select_from(Conversation).where(
-            Conversation.tenant_id == t.id, Conversation.created_at >= start,
-            Conversation.escalated_at.is_not(None)))).scalar() or 0
-        res = (await db.execute(select(func.count()).select_from(Conversation).where(
-            Conversation.tenant_id == t.id, Conversation.created_at >= start,
-            Conversation.status == "resolved", Conversation.escalated_at.is_(None)))).scalar() or 0
+        oc = await outcome_counts(db, Conversation.tenant_id == t.id, Conversation.created_at >= start)
+        conv, esc, res = oc["conversations"], oc["escalated"], oc["resolved"]
+        for k in ("resolved", "abandoned", "in_progress", "escalated"):
+            totals[k] += oc[k]
         tok = (await db.execute(select(func.sum(UsageEvent.tokens)).where(
             UsageEvent.tenant_id == t.id, UsageEvent.created_at >= start))).scalar() or 0
         channels = ["web"] + (["whatsapp"] if t.whatsapp_phone_number_id else [])
         rows.append({"tenant_id": str(t.id), "name": t.name, "channels": channels,
                      "conversations": conv,
                      "bot_resolved_pct": round(res * 100 / conv) if conv else 0,
-                     "escalations": esc, "tokens": int(tok), "status": t.status})
+                     "escalations": esc, "tokens": int(tok), "status": t.status,
+                     "outcomes": {k: oc[k] for k in totals}})
         tot_conv += conv; tot_res += res; tot_esc += esc; tot_tok += int(tok)
     return {"kpis": {"conversations": tot_conv,
                      "bot_resolved_pct": round(tot_res * 100 / tot_conv) if tot_conv else 0,
-                     "escalations": tot_esc, "tokens": tot_tok},
+                     "escalations": tot_esc, "tokens": tot_tok, "outcomes": totals},
             "tenants": rows, "period": period}
 
 

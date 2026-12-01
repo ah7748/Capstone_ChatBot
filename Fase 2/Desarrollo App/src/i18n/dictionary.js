@@ -22,6 +22,7 @@ export const D = {
   'Canales del chat': ['Chat channels', 'Canais do chat'],
   'Consola de agente': ['Agent console', 'Console do agente'],
   'Conversaciones': ['Conversations', 'Conversas'],
+  '{n} abandonadas · {m} en curso': ['{n} abandoned · {m} in progress', '{n} abandonadas · {m} em andamento'],
   'Resueltas por el bot': ['Resolved by the bot', 'Resolvidas pelo bot'],
   'Tickets pendientes': ['Pending tickets', 'Tickets pendentes'],
   'Derivadas a agente': ['Escalated to agents', 'Encaminhadas a agente'],

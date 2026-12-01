@@ -10,6 +10,7 @@ from app.db.session import get_db
 from app.models import Conversation, Tenant, Ticket, User
 from app.schemas.admin import CompanySettingsIn, DeepseekKeyIn
 from app.services.deepseek import DeepSeekError, as_api_error, validate_key, key_has_valid_format
+from app.services.outcomes import outcome_clauses, outcome_counts
 from app.services.secrets import SecretStore, mask_key, secret_store
 from app.services.usage import month_usage, period_range
 
@@ -23,14 +24,8 @@ async def dashboard(period: str = Query("7d"), tenant: Tenant = Depends(get_tena
                     db: AsyncSession = Depends(get_db)):
     validate_period(period)
     start, _ = period_range(period)
-    conv = (await db.execute(select(func.count()).select_from(Conversation).where(
-        Conversation.tenant_id == tenant.id, Conversation.created_at >= start))).scalar() or 0
-    resolved_bot = (await db.execute(select(func.count()).select_from(Conversation).where(
-        Conversation.tenant_id == tenant.id, Conversation.created_at >= start,
-        Conversation.status == "resolved", Conversation.escalated_at.is_(None)))).scalar() or 0
-    esc = (await db.execute(select(func.count()).select_from(Conversation).where(
-        Conversation.tenant_id == tenant.id, Conversation.created_at >= start,
-        Conversation.escalated_at.is_not(None)))).scalar() or 0
+    oc = await outcome_counts(db, Conversation.tenant_id == tenant.id, Conversation.created_at >= start)
+    conv, resolved_bot, esc = oc["conversations"], oc["resolved"], oc["escalated"]
     pending = (await db.execute(select(func.count()).select_from(Ticket).where(
         Ticket.tenant_id == tenant.id, Ticket.status != "resolved"))).scalar() or 0
     unassigned = (await db.execute(select(func.count()).select_from(Ticket).where(
@@ -49,6 +44,7 @@ async def dashboard(period: str = Query("7d"), tenant: Tenant = Depends(get_tena
                  "bot_resolved_pct": round(resolved_bot * 100 / conv) if conv else 0,
                  "pending_tickets": pending, "pending_unassigned": unassigned,
                  "escalations": esc, "tokens": tokens,
+                 "outcomes": {k: oc[k] for k in ("resolved", "abandoned", "in_progress", "escalated")},
                  "token_limit_pct": round(tokens * 100 / limit) if limit else 0},
         "top_topics": [{"topic": t, "count": c} for t, c in topic_rows],
         "period": period,
@@ -83,7 +79,7 @@ async def dashboard_detail(metric: str, period: str = Query("7d"), page: Page = 
     stmt = select(Conversation).where(Conversation.tenant_id == tenant.id,
                                       Conversation.created_at >= start)
     if metric == "resolved":
-        stmt = stmt.where(Conversation.status == "resolved", Conversation.escalated_at.is_(None))
+        stmt = stmt.where(outcome_clauses()["resolved"])
     elif metric == "escalations":
         stmt = stmt.where(Conversation.escalated_at.is_not(None))
     stmt = stmt.order_by(Conversation.created_at.desc())

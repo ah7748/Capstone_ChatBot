@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.models import BotAgent, Chunk, Conversation, Tenant, UsageEvent
 from app.schemas.admin import BotAgentPatchIn, BotAgentPreviewIn
 from app.services import rag, vectorstore
+from app.services.outcomes import outcome_counts
 from app.services.prompts import plain_text
 from app.services.deepseek import DeepSeekError, as_api_error, chat_completion
 from app.services.secrets import SecretStore, secret_store
@@ -30,10 +31,8 @@ async def _agent_out(db: AsyncSession, a: BotAgent) -> dict:
     conv = (await db.execute(select(func.count()).select_from(Conversation).where(
         Conversation.tenant_id == a.tenant_id, Conversation.chat_type == a.agent_type,
         Conversation.created_at >= since))).scalar() or 0
-    res = (await db.execute(select(func.count()).select_from(Conversation).where(
-        Conversation.tenant_id == a.tenant_id, Conversation.chat_type == a.agent_type,
-        Conversation.created_at >= since, Conversation.status == "resolved",
-        Conversation.escalated_at.is_(None)))).scalar() or 0
+    res = (await outcome_counts(db, Conversation.tenant_id == a.tenant_id, Conversation.chat_type == a.agent_type,
+                                Conversation.created_at >= since))["resolved"]
     return {"agent_type": a.agent_type, "enabled": a.enabled, "display_name": a.display_name,
             "topics": a.topics, "system_prompt": a.system_prompt,
             "knowledge_scope": a.knowledge_scope, "escalation_target": a.escalation_target,

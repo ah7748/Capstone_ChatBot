@@ -30,7 +30,8 @@ export default function PlatformDashboard() {
       </div>
       <div className="cards-row">
         <Kpi label={t('Conversaciones')} value={k.conversations} />
-        <Kpi label={t('Resueltas por el bot')} value={`${k.bot_resolved_pct}%`} />
+        <Kpi label={t('Resueltas por el bot')} value={`${k.bot_resolved_pct}%`}
+          extra={t('{n} abandonadas · {m} en curso', { n: k.outcomes?.abandoned ?? 0, m: k.outcomes?.in_progress ?? 0 })} />
         <Kpi label={t('Derivadas a agente')} value={k.escalations} />
         <Kpi label={t('Tokens del modelo de IA')} value={k.tokens.toLocaleString()} />
       </div>

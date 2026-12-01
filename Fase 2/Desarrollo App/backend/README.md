@@ -160,3 +160,11 @@ Tras `LOGIN_MAX_ATTEMPTS` (6) contraseñas incorrectas seguidas, la cuenta queda
 responde `423 AUTH_ACCOUNT_LOCKED`, incluso con la contraseña correcta. Se desbloquea solo al restablecer la contraseña
 (`/auth/password/reset-confirm`, que además reinicia el contador). Un login correcto reinicia el contador. Los emails
 inexistentes no se bloquean: solo tienen un freno por tiempo (5 fallos cada 15 minutos). Migración `0003_login_lockout`.
+
+## Métricas de conversaciones
+
+Una sola definición (`app/services/outcomes.py`) para los tres dashboards. Una conversación no derivada es **resuelta por el bot**
+si se cerró (el usuario o el sistema) o quedó inactiva `CONVERSATION_INACTIVITY_MINUTES` (30) después de que el bot respondió;
+**abandonada** si quedó inactiva sin respuesta del bot; **en curso** si hubo actividad reciente. Las **derivadas** a una persona
+se cuentan aparte. La inactividad se evalúa al consultar: no cierra la conversación, así que el usuario puede seguir escribiendo.
+

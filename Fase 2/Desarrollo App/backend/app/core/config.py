@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     WORKERS_INLINE: bool = True
 
     MAX_DOCUMENT_MB: int = 25
+    CONVERSATION_INACTIVITY_MINUTES: int = 30   # sin mensajes este tiempo = conversación terminada (dashboards)
     PUBLIC_MSG_PER_MINUTE: int = 20
     DEFAULT_TOKEN_LIMIT_MONTH: int = 1_000_000
 

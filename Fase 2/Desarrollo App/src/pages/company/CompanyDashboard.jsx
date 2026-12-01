@@ -35,7 +35,9 @@ export default function CompanyDashboard() {
       <div className="cards-row">
         <Kpi label={t('Conversaciones')} value={k.conversations} more={t('Ver detalle →')}
           onClick={() => setMetric('conversations')} />
-        <Kpi label={t('Resueltas por el bot')} value={`${k.bot_resolved_pct}%`} more={t('Ver detalle →')}
+        <Kpi label={t('Resueltas por el bot')} value={`${k.bot_resolved_pct}%`}
+          extra={t('{n} abandonadas · {m} en curso', { n: k.outcomes?.abandoned ?? 0, m: k.outcomes?.in_progress ?? 0 })}
+          more={t('Ver detalle →')}
           onClick={() => setMetric('resolved')} />
         <Kpi label={t('Tickets pendientes')} value={k.pending_tickets}
           extra={t('{n} sin asignar', { n: k.pending_unassigned })} more={t('Ver detalle →')}
